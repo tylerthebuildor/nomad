@@ -101,6 +101,15 @@ days after you last used it.)
 
 `●` is open in a tab, `○` is waiting for you, `↺` can be resumed. `t <name>` jumps straight to a session.
 
+**On a bigger screen: `desk`.** From a laptop, `ssh -t nomad '~/.local/bin/desk'`
+opens every running session at once, one tab each (click a tab, or
+<kbd>ctrl</kbd> <kbd>b</kbd> then <kbd>n</kbd> / <kbd>p</kbd>). They are the same
+sessions your phone is in, not copies, so you can read and type in either place.
+Close the window when you are done: only the desk view goes away, every session
+keeps running, and the phone gets its own screen size back the next time you
+type on it. Run it again whenever you like; it picks up any sessions started
+since. Do not open new windows inside desk, they go away with it.
+
 ## 🗣️ Hear Claude on your phone: `yap`
 
 Say yes to **voice** in the phone setup and Claude's replies are read aloud on

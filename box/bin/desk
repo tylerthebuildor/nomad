@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# desk , every tmux session on one screen, for a bigger computer.
+#
+# Builds a throwaway tmux session, "desk", that links in every window of every
+# other session as one tab each. They are the same windows, not copies: type in
+# one and the phone sees it, and the reverse. Click a tab (or prefix + n / p) to
+# move between them.
+#
+# Closing the terminal, or detaching (prefix + d), ends desk. The real sessions
+# and whatever runs in them are untouched, and the phone gets its own screen size
+# back as soon as you use it (tmux window-size is "latest").
+#
+# Usage, from the laptop:   ssh -t <box> '~/.local/bin/desk'
+# Run it again to pick up sessions started since; it rebuilds desk each time.
+# Do not start new work inside desk (prefix + c): a window that only desk holds
+# goes away with it. Start it in a real session (prefix + S) instead.
+set -uo pipefail
+
+# Same terminal-type fallback as t: tmux refuses a type the box has no entry for.
+infocmp "${TERM:-dumb}" >/dev/null 2>&1 || export TERM=xterm-256color
+D="${NOMAD_DESK:-desk}"
+
+tmux kill-session -t "=$D" 2>/dev/null
+tmux has-session 2>/dev/null || { echo "desk: no tmux sessions are running"; exit 0; }
+
+# Every window once, most recently used session first. A session with several
+# windows gets one tab per window, labelled session:index.
+rows="$(tmux list-windows -a -F '#{session_activity}	#{session_name}	#{session_windows}	#{window_index}	#{window_id}' |
+  sort -t$'\t' -k1,1rn -k4,4n | awk -F'\t' '!seen[$5]++')"
+[ -n "$rows" ] || { echo "desk: no windows to show"; exit 0; }
+
+tmux new-session -d -s "$D" -n desk-placeholder "sleep 600"
+plain="$(tmux show-options -gwv window-status-format)"
+current="$(tmux show-options -gwv window-status-current-format)"
+placeholder="$(tmux display-message -p -t "=$D:" '#{window_id}')"
+while IFS=$'\t' read -r _ session count index id; do
+  label="$session"; [ "$count" -gt 1 ] && label="$session:$index"
+  # Window options, so they travel with the window; the format is conditional
+  # so the same window looks exactly as before in its own session.
+  tmux set-option -w -t "$id" @desk "$label"
+  tmux set-option -w -t "$id" window-status-format "#{?#{==:#{session_name},$D}, #{@desk} ,$plain}"
+  tmux set-option -w -t "$id" window-status-current-format "#{?#{==:#{session_name},$D},#[bold#,reverse] #{@desk} ,$current}"
+  tmux link-window -a -s "$id" -t "=$D:"
+done <<<"$rows"
+tmux kill-window -t "$placeholder"
+tmux select-window -t "=$D:^"
+
+# (set-option wants "=desk:", a bare "=desk" is not found.)
+tmux set-option -t "=$D:" status-left '#[bold] desk '
+tmux set-option -t "=$D:" status-left-length 10
+
+# destroy-unattached is set from inside the attach: tmux 3.4 destroys an
+# unattached session the moment the option is turned on.
+exec tmux attach -t "=$D" \; set-option destroy-unattached on
