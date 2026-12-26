@@ -218,14 +218,16 @@ esac
 
 command -v fzf >/dev/null 2>&1 || { echo "t: fzf is not installed" >&2; exit 1; }
 
-sel="$(list | fzf --ansi --delimiter='\t' --with-nth=2 --no-sort --reverse --height=100% \
+# <(list), not list | fzf: picking before the slower Claude rows are in kills list
+# mid-write, and pipefail would turn that into a cancelled menu (a plain shell).
+sel="$(fzf --ansi --delimiter='\t' --with-nth=2 --no-sort --reverse --height=100% \
   --header="$(header)" --header-first --info=hidden --no-scrollbar \
   --prompt='  › ' --pointer='▌' --ellipsis='…' --margin=1,0,0,0 \
   --color="$FZF_COLORS" \
   --preview "'$SELF' --peek {1}" --preview-window=down,50%,wrap,border-top,hidden \
   --bind "ctrl-p:toggle-preview" \
   --bind "ctrl-x:execute-silent([ -n {1} ] && tmux kill-session -t ={1})+reload('$SELF' --list)" \
-  --bind "ctrl-r:execute(tmux has-session -t ={1} 2>/dev/null && printf '\n  \033[38;5;208m›\033[0m rename {1} to: ' && read -r n </dev/tty && [ -n \"\$n\" ] && tmux rename-session -t ={1} \"\${n//[.:]/_}\")+reload('$SELF' --list)")" || exit 0
+  --bind "ctrl-r:execute(tmux has-session -t ={1} 2>/dev/null && printf '\n  \033[38;5;208m›\033[0m rename {1} to: ' && read -r n </dev/tty && [ -n \"\$n\" ] && tmux rename-session -t ={1} \"\${n//[.:]/_}\")+reload('$SELF' --list)" < <(list))" || exit 0
 
 name="${sel%%$'\t'*}"
 case "$name" in
